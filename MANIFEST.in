@@ -1,0 +1,20 @@
+# Include documentation
+include README.md
+include LICENSE
+include CONTRIBUTING.md
+include requirements.txt
+
+# Include configuration templates
+include .env.example
+
+# Include data files
+recursive-include data *.csv
+
+# Include model configs (not the actual model files)
+recursive-include models *.json *.txt
+
+# Exclude compiled files
+global-exclude __pycache__
+global-exclude *.py[cod]
+global-exclude *.so
+global-exclude .DS_Store

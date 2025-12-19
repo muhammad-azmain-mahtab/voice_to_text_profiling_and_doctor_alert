@@ -1,0 +1,9 @@
+openai-whisper
+librosa
+numpy
+jiwer
+pandas
+transformers
+scikit-learn
+psycopg2-binary
+dotenv
