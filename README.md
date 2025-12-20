@@ -332,7 +332,7 @@ This mapping was used to systematically label audio recordings by their associat
 
 ### Step 1: Clone Repository
 ```bash
-git clone https://github.com/yourusername/voice_to_text_profiling_and_doctor_alert.git
+git clone https://github.com/muhammad-azmain-mahtab/voice_to_text_profiling_and_doctor_alert.git
 cd voice_to_text_profiling_and_doctor_alert
 ```
 
