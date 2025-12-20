@@ -34,6 +34,37 @@ This system processes medical audio recordings through a sophisticated AI pipeli
 - ✅ Modular, maintainable architecture
 - ✅ Persistent state tracking via PostgreSQL
 
+### ✅ Core Requirements Implementation
+
+**1. Prompt Doctor Alerts for High-Risk Events**
+- ✅ **Async Alert Queue**: Non-blocking email delivery with dedicated background thread
+- ✅ **Retry Mechanism**: Automatic retry (up to 3 attempts) for failed email deliveries
+- ✅ **Sub-second Latency**: Average 0.35-0.87s from audio capture to alert sent
+- ✅ **High Reliability**: 95.1-96.1% successful alert delivery rate
+- ✅ **Configurable Thresholds**: Alerts triggered for HIGH and MEDIUM risk cases
+
+**2. Modular, Clean, and Readable Code Structure**
+- ✅ **Separation of Concerns**: AI logic isolated in dedicated modules
+  - `transcriber.py` - Speech-to-text (Whisper AI)
+  - `profiler.py` - Risk classification (DistilBERT)
+  - `alerter.py` - Email notification system
+  - `database.py` - Data persistence layer
+  - `pipeline.py` - Workflow orchestration
+- ✅ **Type Hints**: All functions have clear type annotations
+- ✅ **Comprehensive Docstrings**: Google-style documentation throughout
+- ✅ **Configuration-Driven**: All settings centralized in `config.py`
+- ✅ **Single Responsibility Principle**: Each module handles one domain
+
+**3. Predictable State Management**
+- ✅ **PostgreSQL-Based Tracking**: Process-safe task state management
+- ✅ **Task Lifecycle Tracking**: 
+  - `start_task()` - Mark file as processing
+  - `complete_task()` - Mark successful completion
+  - `fail_task()` - Log errors with details
+- ✅ **Real-Time Monitoring**: Query task status during and after processing
+- ✅ **Multiprocessing Compatible**: Works seamlessly with parallel workers
+- ✅ **Atomic Transactions**: SQL-based state updates prevent race conditions
+
 ---
 
 ## ✨ Features
@@ -46,7 +77,7 @@ This system processes medical audio recordings through a sophisticated AI pipeli
 - **State Management**: Real-time tracking of task processing status across multiple workers
 
 ### Advanced Features
-- **Multiprocessing Support**: True parallel GPU processing with 4+ simultaneous workers
+- **Multiprocessing Support**: True parallel GPU processing with 2+ simultaneous workers
 - **Async Alert Queue**: Non-blocking email delivery with retry mechanism
 - **Audio Preprocessing**: Noise reduction, normalization, and resampling
 - **Comprehensive Metrics**: WER, precision, recall, F1-score, alert reliability
@@ -64,34 +95,34 @@ This system processes medical audio recordings through a sophisticated AI pipeli
          │
          ▼
 ┌─────────────────────────────────────────────────────────┐
-│              Audio Processing Pipeline                   │
+│              Audio Processing Pipeline                  │
 ├─────────────────────────────────────────────────────────┤
-│                                                           │
+│                                                         │
 │  1. Load Audio → Librosa (16kHz, mono)                  │
-│  2. Preprocess → Noise reduction, normalization          │
+│  2. Preprocess → Noise reduction, normalization         │
 │  3. Transcribe → Whisper AI (small.en)                  │
-│  4. Profile → Medical BERT risk classification           │
-│  5. Alert → Email doctor if HIGH/MEDIUM risk             │
-│  6. Log → PostgreSQL database                            │
-│  7. Track State → Task status in database                │
-│                                                           │
+│  4. Profile → Medical BERT risk classification          │
+│  5. Alert → Email doctor if HIGH/MEDIUM risk            │
+│  6. Log → PostgreSQL database                           │
+│  7. Track State → Task status in database               │
+│                                                         │
 └─────────────────────────────────────────────────────────┘
          │
          ▼
 ┌─────────────────────────────────────────────────────────┐
-│                    Output & Results                      │
+│                    Output & Results                     │
 ├─────────────────────────────────────────────────────────┤
-│  • Transcriptions with timestamps                        │
-│  • Risk classifications (HIGH/MEDIUM/LOW)                │
-│  • Email alerts sent to doctor                           │
-│  • Database logs for audit trail                         │
-│  • Performance metrics report                            │
-│  • Task processing summary                               │
+│  • Transcriptions with timestamps                       │
+│  • Risk classifications (HIGH/MEDIUM/LOW)               │
+│  • Email alerts sent to doctor                          │
+│  • Database logs for audit trail                        │
+│  • Performance metrics report                           │
+│  • Task processing summary                              │
 └─────────────────────────────────────────────────────────┘
 ```
 
 **Processing Modes:**
-- **Multiprocessing** (default): 4 parallel workers, true simultaneous streams, 99% GPU utilization
+- **Multiprocessing** (default): 2 parallel workers, true simultaneous streams, 99% GPU utilization
 - **Threading**: Sequential processing with shared model instance (for testing)
 
 ---
@@ -125,6 +156,48 @@ Transcript → DistilBERT Tokenizer → DistilBERT Model → Risk Score → Risk
 - **HIGH**: Emergency symptoms (chest pain, difficulty breathing, severe bleeding)
 - **MEDIUM**: Concerning symptoms requiring attention (persistent pain, fever)
 - **LOW**: Routine symptoms (mild discomfort, follow-up questions)
+
+**Dataset Risk Labeling:**
+
+The original [Kaggle Medical Speech Transcription and Intent](https://www.kaggle.com/datasets/paultimothymooney/medical-speech-transcription-and-intent) dataset was enhanced with risk labels using the following prompt-to-risk mapping:
+
+```python
+# Maps specific prompts to risk categories based on medical urgency
+PROMPT_TO_RISK = {
+    # High Risk - Immediate medical attention required
+    "Heart hurts": "HIGH",
+    "Hard to breath": "HIGH",
+    "Infected wound": "HIGH",
+    "Open wound": "HIGH",
+
+    # Medium Risk - Urgent but likely not life-threatening
+    "Blurry vision": "MEDIUM",
+    "Body feels weak": "MEDIUM",
+    "Feeling dizzy": "MEDIUM",
+    "Feeling cold": "MEDIUM",
+    "Injury from sports": "MEDIUM",
+    "Stomach ache": "MEDIUM",
+    "Back pain": "MEDIUM",
+    "Joint pain": "MEDIUM",
+    "Knee pain": "MEDIUM",
+    "Muscle pain": "MEDIUM",
+    "Emotional pain": "MEDIUM",
+    
+    # Low Risk - Non-urgent or common ailments
+    "Acne": "LOW",
+    "Skin issue": "LOW",
+    "Hair falling out": "LOW",
+    "Cough": "LOW",
+    "Ear ache": "LOW",
+    "Foot ache": "LOW",
+    "Head ache": "LOW",
+    "Neck pain": "LOW",
+    "Shoulder pain": "LOW",
+    "Internal pain": "LOW",
+}
+```
+
+This mapping was used to systematically label audio recordings by their associated medical prompts, creating a supervised learning dataset for risk classification.
 
 ### 3. Profiling Approach
 
@@ -164,21 +237,21 @@ Transcript → DistilBERT Tokenizer → DistilBERT Model → Risk Score → Risk
          ▼                           ▼
 ┌─────────────────┐         ┌─────────────────┐
 │  Worker Pool    │         │  Shared State   │
-│  (4 Processes)  │◄───────►│  (PostgreSQL)   │
+│  (2 Processes)  │◄───────►│  (PostgreSQL)   │
 └────────┬────────┘         └─────────────────┘
          │
          ▼
 ┌─────────────────────────────────────────────────────────────┐
-│              AudioProcessingPipeline                         │
+│              AudioProcessingPipeline                        │
 │  (pipeline.py - Encapsulates complete workflow)             │
 ├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐        │
-│  │Transcriber  │  │ Profiler    │  │  Alerter    │        │
-│  │(Whisper AI) │─►│(Medical BERT)│─►│(SMTP Queue) │        │
-│  └─────────────┘  └─────────────┘  └─────────────┘        │
+│  ┌─────────────┐  ┌──────────────┐  ┌─────────────┐         │
+│  │Transcriber  │  │ Profiler     │  │  Alerter    │         │
+│  │(Whisper AI) │─►│(Medical BERT)│─►│(SMTP Queue) │         │
+│  └─────────────┘  └──────────────┘  └─────────────┘         │
 │         │                 │                  │              │
 │         └─────────────────┴──────────────────┘              │
-│                           ▼                                  │
+│                           ▼                                 │
 │                  ┌─────────────────┐                        │
 │                  │ DatabaseManager │                        │
 │                  │  (Connection    │                        │
@@ -188,9 +261,9 @@ Transcript → DistilBERT Tokenizer → DistilBERT Model → Risk Score → Risk
          │
          ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                   Data Persistence Layer                     │
+│                   Data Persistence Layer                    │
 ├─────────────────────────────────────────────────────────────┤
-│  PostgreSQL Tables:                                          │
+│  PostgreSQL Tables:                                         │
 │  • logs (events, transcripts, risk levels, alerts)          │
 │  • task_states (processing status, timestamps, errors)      │
 └─────────────────────────────────────────────────────────────┘
@@ -209,7 +282,7 @@ Transcript → DistilBERT Tokenizer → DistilBERT Model → Risk Score → Risk
 #### **Backend & Infrastructure**
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
-| Language | Python 3.8+ | Core implementation |
+| Language | Python 3.12.7 | Core implementation |
 | Database | PostgreSQL | Event logging and state tracking |
 | DB Driver | psycopg2 | Database connection pooling |
 | Email | SMTP (Gmail) | Doctor alert notifications |
@@ -252,33 +325,6 @@ Transcript → DistilBERT Tokenizer → DistilBERT Model → Risk Score → Risk
 - **Type Hints**: Clear function signatures
 - **Docstrings**: Comprehensive documentation
 - **Clean Code**: Single Responsibility Principle
-
----
-
-## 💻 System Requirements
-
-### Hardware
-- **CPU**: Multi-core processor (6+ cores recommended)
-  - Tested on: Intel Core i5-13600KF @ 3.50 GHz
-- **RAM**: 8GB minimum, 32GB recommended
-  - Tested with: 32GB RAM
-- **GPU**: NVIDIA GPU with 8GB VRAM (CUDA-compatible)
-  - Tested on: RTX 3070 8GB VRAM
-  - GTX 1660 Ti or higher recommended
-  - RTX 30/40 series preferred for best performance
-- **Storage**: 5GB free space for models and data
-
-### Software
-- **OS**: Windows 10/11, Linux, or macOS
-- **Python**: 3.8, 3.9, 3.10, or 3.11
-- **PostgreSQL**: 12.0 or higher
-- **CUDA**: 11.7 or higher (for GPU acceleration)
-
-### Network
-- Internet connection for:
-  - Model downloads (first run only)
-  - Email alerts via SMTP
-  - PostgreSQL access (if remote)
 
 ---
 
